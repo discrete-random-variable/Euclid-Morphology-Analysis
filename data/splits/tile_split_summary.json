@@ -1,0 +1,44 @@
+{
+  "source_record": "https://zenodo.org/records/15106473",
+  "source_record_version": "v4",
+  "dataset_release": "Q1_R1",
+  "verified_local_md5": {
+    "morphology_catalogue.parquet": "79e7880d5989e05ec23205782c30025a",
+    "representations_pca_100.parquet": "d007c08ccb52450d542eca13591118bf",
+    "representations_pca_40.parquet": "a43e3edfe6df3ef0ad9bd10da67d3dae",
+    "useful_physical_measurements.parquet": "2bdaea95a50fdddbccbff2e7b1a05996"
+  },
+  "target": "smooth-or-featured_featured-or-disk_fraction",
+  "method": "Two-stage GroupShuffleSplit grouped by catalogue tile_index",
+  "seed_test": 42,
+  "seed_validation": 43,
+  "requested_row_fractions": {
+    "train": 0.7,
+    "validation": 0.15,
+    "test": 0.15
+  },
+  "catalogue_rows": 380111,
+  "distinct_tiles": 342,
+  "physical_rows": 399562,
+  "physical_catalogue_object_id_overlap": 380111,
+  "physical_extra_rows": 19451,
+  "pca40_rows": 380111,
+  "pca100_rows": 380111,
+  "split_rows": {
+    "train": 264343,
+    "validation": 63378,
+    "test": 52390
+  },
+  "split_row_fractions": {
+    "train": 0.6954363330711292,
+    "validation": 0.1667355062073973,
+    "test": 0.13782816072147347
+  },
+  "split_tile_counts": {
+    "train": 238,
+    "validation": 52,
+    "test": 52
+  },
+  "split_csv": "data\\splits\\tile_split.csv",
+  "note": "Observed row fractions vary because tiles are indivisible groups."
+}
