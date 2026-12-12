@@ -2,6 +2,8 @@
 
 **Project:** *Learning Galaxy Morphology from Euclid Q1: Comparing Tabular ML, Precomputed Image Embeddings and CNNs on Image Cutouts*
 
+https://github.com/discrete-random-variable/Euclid-Morphology-Analysis
+
 This project asks how well catalogue measurements predict the continuous Zoobot-derived featured-or-disk morphology score, compared with compact image embeddings and raw image cutouts. All three experiments are complete on the shared tile-grouped split. The final report compares their predictive performance, computational cost, and methodological limitations.
 
 ## Current test results
