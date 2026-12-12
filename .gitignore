@@ -1,7 +1,11 @@
-data/
+data/raw/
+data/processed/
 models/
+checkpoints/
 results/
+tmp/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
 *.pyc
+reports/.mplconfig/

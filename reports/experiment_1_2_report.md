@@ -3,6 +3,8 @@
 **Project:** *Learning Galaxy Morphology from Euclid Q1: Comparing Tabular ML, Precomputed Image Embeddings and CNNs on Image Cutouts*  
 **Status:** Experiments 1 and 2 are implemented and evaluated. CNN experiment is not included in this report.
 
+This companion report retains the detailed validation comparisons and subgroup analyses for Experiments 1 and 2. For the completed CNN experiment and the final answer across all three approaches, see the [final project report](final_project_report.md).
+
 ## Research question and target
 
 We compare how much of the Euclid Q1 morphology score can be reproduced from (1) numerical catalogue measurements and (2) compact, image-derived PCA features. The primary target is `smooth-or-featured_featured-or-disk_fraction`, a continuous value from 0 to 1.
@@ -99,16 +101,12 @@ The catalogue warning marks galaxies in a size range expected to have less relia
 3. Structural measurements carry more predictive signal than the selected photometric block. The optional astrophysical features add a modest improvement but change the interpretation of the catalogue baseline.
 4. The strong PCA scores should be read as reproduction of Zoobot-related morphology information, not independent confirmation of morphology. The target and embedding provenance are linked.
 5. Results come from one tile-grouped split and a limited validation grid. No confidence intervals or repeated spatial splits were computed. Runtime measurements are machine-specific and are not presented as formal benchmarks.
-6. Raw-image CNN training, label-uncertainty analysis, and broader feature-importance stability checks remain future work.
+6. This report covers only Experiments 1 and 2. Raw-image CNN results are documented in the final project report; label-uncertainty analysis and broader feature-importance stability checks remain future work.
 
 ## Reproducibility artifacts
 
-- [Validation candidate metrics](../results/validation_metrics.csv)
-- [Validation tuning and ablations](../results/validation_tuning_and_ablations.csv)
-- [Frozen-model test metrics](../results/final_test_metrics.csv)
-- [Final test predictions](../results/final_test_predictions.parquet)
-- [Test subgroup metrics](../results/test_error_by_reliability_flag.csv) and [train-defined size/brightness quartiles](../results/test_error_by_train_quartile.csv)
-- [Feature importance table](../results/tabular_xgboost_gain_importance.csv)
+Generated metrics, predictions, and subgroup tables are stored locally under the ignored `results/` folder. Use the commands in the README to regenerate them.
+
 - [Saved split assignments](../data/splits/tile_split.csv) and [split summary](../data/splits/tile_split_summary.json)
 - [Report asset builder](../src/build_exp12_report_assets.py)
 - [Frozen test evaluator](../src/evaluate_frozen_models.py)

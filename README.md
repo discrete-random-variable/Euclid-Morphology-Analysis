@@ -2,20 +2,21 @@
 
 **Project:** *Learning Galaxy Morphology from Euclid Q1: Comparing Tabular ML, Precomputed Image Embeddings and CNNs on Image Cutouts*
 
-This project asks how well catalogue measurements predict the continuous Zoobot-derived featured-or-disk morphology score, compared with compact image embeddings and, later, raw image cutouts. Experiments 1 and 2 are implemented, tuned on validation data, evaluated once on the spatially held-out test tiles, and documented. The CNN experiment has not started.
+This project asks how well catalogue measurements predict the continuous Zoobot-derived featured-or-disk morphology score, compared with compact image embeddings and raw image cutouts. All three experiments are complete on the shared tile-grouped split. The final report compares their predictive performance, computational cost, and methodological limitations.
 
 ## Current test results
 
 | Representation | Model | Test MAE | Test RMSE | Test R² |
 | --- | --- | ---: | ---: | ---: |
 | Catalogue, 22 features | XGBoost | 0.1088 | 0.1475 | 0.6702 |
+| Raw VIS+Y cutouts | Small CNN | 0.0577 | 0.0829 | 0.8958 |
 | PCA-40 | Ridge | 0.0253 | 0.0337 | 0.9828 |
 | PCA-100 | Ridge | 0.0230 | 0.0309 | 0.9855 |
 | Catalogue + astrophysical features, 25 | XGBoost | 0.1066 | 0.1446 | 0.6830 |
 
-The 25-feature row is a secondary ablation. All models predict scores produced by the Euclid Q1/Zoobot morphology pipeline; these metrics do not establish independent morphological ground truth. See the [Experiment 1–2 report](reports/experiment_1_2_report.md) for methodology, validation comparisons, limitations, and figures.
+The 25-feature row is a secondary ablation. All models predict scores produced by the Euclid Q1/Zoobot morphology pipeline; these metrics do not establish independent morphological ground truth. See the [final project report](reports/final_project_report.md) and the [standalone project guide](reports/project_guide.pdf) for methods, interpretation, figures, and limitations. The detailed [Experiment 1–2 report](reports/experiment_1_2_report.md) retains the validation comparisons and subgroup analyses.
 
-![Held-out test MAE by representation](reports/figures/test_mae_comparison.png)
+![Held-out test MAE by representation](reports/figures/final_test_mae_comparison.png)
 
 ## Data and project layout
 
@@ -26,7 +27,7 @@ The local inputs are the four Parquet files from [Zenodo release v4](https://zen
 - `representations_pca_40.parquet`
 - `representations_pca_100.parquet`
 
-`data/raw/`, generated `results/`, and `models/` are excluded from Git. The reusable spatial split is saved under `data/splits/` and is not ignored.
+`data/raw/`, generated `results/`, model files, and Colab checkpoints are excluded from Git. The reusable spatial split is saved under `data/splits/` and is tracked.
 
 Key files:
 
@@ -37,6 +38,9 @@ Key files:
 - `src/evaluate_frozen_models.py` — refit frozen choices on train plus validation and score the test set.
 - `src/build_exp12_report_assets.py` — figures and descriptive subgroup/feature-importance tables.
 - `reports/experiment_1_2_report.md` — concise scientific report.
+- `notebooks/05_experiment_3_cnn_colab.ipynb` — Colab setup, verified Zenodo downloads, shared tile split, development benchmark, full-split CNN training, validation-based early stopping, one-time test evaluation, and summary figure.
+- `reports/final_project_report.md` — final comparison across all three experiments.
+- `reports/project_guide.pdf` — visual, code-independent introduction to the project and findings.
 
 ## Reproduce Experiments 1 and 2
 
@@ -53,14 +57,18 @@ python src/build_exp12_report_assets.py
 
 The final evaluation script does not tune on the test split. Run it after model and feature choices are fixed. Re-running it reproduces the reported final evaluation; do not use test metrics to revise settings.
 
+## Reproduce Experiment 3
+
+Open `notebooks/05_experiment_3_cnn_colab.ipynb` in Google Colab, select a GPU runtime, and authorize Drive for persistent checkpoints. Run the notebook cells in order. It downloads the verified 3.82 GB cutout archive, stages the shared split, selects the CNN checkpoint using validation MAE, and scores the held-out test split once. Checkpoints and predictions are written to Drive and are not included in this repository.
+
 ## Environment
 
-The work was run with Python 3.11.18. Exact package versions are listed in [requirements.txt](requirements.txt). The initial validation pipeline and final report use CPU models; no GPU is required for these experiments.
+Experiments 1 and 2 were run on CPU with Python 3.11.18. Experiment 3 used Python 3.13.18, PyTorch 2.14.1, and a Tesla T4 Colab GPU. The local `requirements.txt` covers the CPU pipeline; the CNN notebook uses the Colab runtime's PyTorch stack.
 
 ## Scientific and implementation notes
 
 - Splits are grouped by `tile_index`; no tile appears in more than one split. Unequal tile sizes produce row fractions of 69.54% train, 16.67% validation, and 13.78% test.
 - The target is continuous. Zoobot/Galaxy Zoo answer fractions, identifiers, coordinates, tile, warning flag, and image paths are excluded from predictors.
-- Imputation and scaling are fitted on training data. Final models are refit on train plus validation only after model selection.
+- Imputation and scaling are fitted on training data. Final Experiment 1-2 models are refit on train plus validation after model selection. The CNN uses the training split for fitting and validation for checkpoint selection, so its final fit uses fewer galaxies.
 - The local catalogue schema has no Dirichlet concentration fields although the Zenodo documentation describes them. Label-uncertainty weighting/filtering is therefore not implemented.
 - PCA features are compressed Zoobot embeddings, not representations learned exclusively from Euclid Q1. See the report’s provenance discussion.
