@@ -1,0 +1,198 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{newtxtext,newtxmath}
+
+% Compact float spacing suited to the IEEE two-column layout.
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+
+\begin{document}
+
+\title{Learning Galaxy Morphology Scores from Euclid Q1: Comparing Catalogue Data, Image Embeddings, and Raw-Image CNNs}
+
+% Fill in author names and affiliations before submission.
+\author{\IEEEauthorblockN{Kanhegaonkar Malhar Ganesh}
+\IEEEauthorblockA{ES24BTECH11018}}
+
+\maketitle
+
+\begin{abstract}
+Galaxy morphology can be represented through numerical catalogue measurements or learned directly from images. This project compares those approaches for predicting the continuous featured-or-disk score in the Euclid Quick Data Release 1 (Q1) morphology catalogue. We evaluate an XGBoost regressor on catalogue measurements, Ridge regression on PCA-40 and PCA-100 image embeddings, and a compact convolutional neural network (CNN) trained on VIS+Y cutouts. All approaches use a common tile-grouped train, validation, and test split. On 52,390 held-out galaxies, PCA-100 achieved the lowest error (MAE 0.0230, $R^2=0.9855$); the raw-image CNN was intermediate (MAE 0.0577, $R^2=0.8958$), and catalogue XGBoost had the highest error (MAE 0.1088, $R^2=0.6702$). Adding three astrophysical measurements modestly improved the catalogue model. These results compare agreement with a Zoobot-derived target, rather than independent recovery of ground-truth morphology. The embedding and target provenance are related, so the high embedding scores require careful interpretation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Galaxy morphology, Euclid Q1, regression, image embeddings, convolutional neural networks, XGBoost
+\end{IEEEkeywords}
+
+\section{Introduction}
+Galaxy morphology describes visible structure such as smooth light profiles, disks, spiral arms, bars, and mergers. Large surveys make manual inspection difficult at scale, motivating automated morphology catalogues and models. Euclid Q1 provides a morphology catalogue generated using Zoobot models fine-tuned with Galaxy Zoo volunteer annotations \cite{q1paper,zoobot}. This project studies how well different data representations predict the catalogue's continuous featured-or-disk score.
+
+Our question is: how much of this score can be predicted from inexpensive catalogue measurements, and how does that compare with precomputed image embeddings and a model trained directly on image cutouts? We compare three input types under a shared spatially grouped evaluation: catalogue and optional physical measurements, PCA-compressed image representations, and VIS+Y images. The study is a comparison of score prediction, not a claim that any model independently establishes a galaxy's true morphology.
+
+This comparison is motivated by the different costs and information content of the three representations. Catalogue measurements are already available for many sources and can support fast prediction without image processing. Embeddings compact image information into a fixed-length vector, while a CNN must learn a mapping from pixels and has a training and inference cost tied to image handling. The Q1 catalogue provides a useful setting for this comparison because it combines morphology scores with catalogue measurements and image-derived products for a large, tile-indexed sample. Prior work describes Zoobot as an adaptable deep-learning system for galaxy morphology and explains the Euclid Q1 catalogue's connection to volunteer labels and fine-tuned models \cite{zoobot,q1paper}. Our project tests predictive agreement across available representations rather than proposing a new morphology annotation system.
+
+\section{Materials and Methods}
+\subsection{Data and target}
+We use the Euclid Q1 morphology catalogue, useful physical measurements, PCA-40 and PCA-100 representations, and VIS+Y cutouts. The catalogue contains 380,111 galaxies across 342 tiles. The regression target is the continuous \texttt{smooth-or-featured\_featured-or-disk\_fraction}, in $[0,1]$. The Q1 catalogue documentation and associated paper describe the construction and intended meaning of these measurements \cite{q1paper,zenodo,docs}. The PCA features are compressed pretrained image representations; they were not learned exclusively from this Euclid Q1 sample. Their relationship to the Zoobot-derived target is an important limitation.
+
+The analysis combines four Parquet tables with the image archive used by the CNN. The morphology table supplies the target, identifiers, and part of the tabular predictor set. The physical-measurements table is joined by object identifier and contributes optional astrophysical predictors. The two representation tables provide 40- and 100-component embedding vectors. The cutouts supply raw pixels for the CNN. The same held-out objects are used to compare model performance across representations.
+
+\begin{table}[t]
+\caption{Project data inputs and their role in the experiments.}
+\label{tab:data}
+\centering
+\scriptsize
+\begin{tabular}{p{0.40\columnwidth}p{0.50\columnwidth}}
+\toprule
+Input & Role \\
+\midrule
+Morphology catalogue & Target, identifiers, photometric and structural predictors \\
+Useful physical measurements & Optional redshift, stellar mass, and star-formation rate \\
+PCA-40 and PCA-100 tables & Precomputed image-embedding predictors \\
+VIS+Y cutout archive & Raw image inputs for the CNN \\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:data} summarizes the role of each input source in the comparison.
+
+For the tabular experiment, 22 photometric and structural measurements form the primary predictor set. IDs, coordinates, tile metadata, morphology answer fractions, warning flags, and image paths are excluded. A secondary ablation adds photometric redshift, stellar mass, and star-formation rate from the physical-measurements table, for 25 predictors. Tables are joined by unique object identifier with tile consistency checks. Non-finite values are handled in training-fitted pipelines.
+
+{\raggedright
+The 9 photometric predictors are \texttt{flux\_segmentation}, \texttt{flux\_detection\_total}, \texttt{flux\_vis\_1fwhm\_aper}, \texttt{mumax\_minus\_mag}, \texttt{mu\_max}, \texttt{mag\_segmentation}, and the Y, J, and H 1-FWHM aperture fluxes (\texttt{flux\_y\_1fwhm\_aper}, \texttt{flux\_j\_1fwhm\_aper}, \texttt{flux\_h\_1fwhm\_aper}). The 13 structural predictors are \texttt{segmentation\_area}, \texttt{ellipticity}, \texttt{kron\_radius}, \texttt{log\_segmentation\_area}, \texttt{log\_kron\_radius}, \texttt{cutout\_width\_arcsec}, \texttt{semimajor\_axis}, \texttt{concentration}, \texttt{gini}, \texttt{asymmetry}, \texttt{smoothness}, \texttt{moment\_20}, and \texttt{sersic\_sersic\_vis\_index}. The optional 3 astrophysical predictors are \texttt{phz\_median}, \texttt{phz\_pp\_median\_stellarmass}, and \texttt{phz\_pp\_median\_sfr}.
+\par}
+
+\subsection{Split and evaluation}
+All experiments use the same deterministic two-stage GroupShuffleSplit grouped by tile index. No tile occurs in more than one split. Unequal tile sizes yield 69.54\% train, 16.67\% validation, and 13.78\% test rows. Model and hyperparameter choices are selected using validation data; the held-out test set is used for final evaluation. Experiments 1 and 2 are refit on train plus validation after selection. For the CNN, validation selects the checkpoint, and the final checkpoint is trained on the training split. We report mean absolute error (MAE), root mean squared error (RMSE), and coefficient of determination ($R^2$).
+
+\begin{table}[t]
+\caption{Shared tile-grouped split.}
+\label{tab:split}
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Split & Galaxies & Tiles & Row share \\
+\midrule
+Train & 264,343 & 238 & 69.54\% \\
+Validation & 63,378 & 52 & 16.67\% \\
+Test & 52,390 & 52 & 13.78\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:split} shows that the same tile-separated test set is used for each representation.
+
+\subsection{Models}
+\textbf{Catalogue model:} Dummy, Ridge, Random Forest, and XGBoost baselines were compared. Validation selected XGBoost with 250 trees and depth 5. The 25-feature version is a secondary ablation, not the primary catalogue result. XGBoost is a gradient-boosted tree system \cite{xgboost}.
+
+\textbf{Image embeddings:} PCA-40 and PCA-100 vectors were each evaluated with Dummy, Ridge, Random Forest, and XGBoost. Validation selected Ridge with regularization parameter $\alpha=100$ for both representations.
+
+\textbf{Raw-image CNN:} VIS+Y cutouts were resized to $128\times128$ RGB and processed by a compact three-stage convolutional network trained from scratch. Training used batch size 64, AdamW (learning rate 0.001, weight decay 0.0001), mixed precision, validation-MAE checkpoint selection, and a 15-epoch cap with patience of four. The best checkpoint was epoch 14. Training ran on a Tesla T4 GPU.
+
+\section{Results}
+Table~\ref{tab:results} summarizes held-out test performance. PCA-100 Ridge performed best, with PCA-40 close behind. The raw-image CNN substantially reduced error relative to the primary catalogue model, though it did not match the PCA embedding models. Adding the three astrophysical measurements modestly improved the catalogue result.
+
+\begin{table*}[t]
+\caption{Held-out test performance on 52,390 galaxies. Lower MAE and RMSE are better; higher $R^2$ is better.}
+\label{tab:results}
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Representation & Model & Fit $N$ & MAE & RMSE & $R^2$ \\
+\midrule
+PCA-100 & Ridge & 327,721 & 0.0230 & 0.0309 & 0.9855 \\
+PCA-40 & Ridge & 327,721 & 0.0253 & 0.0337 & 0.9828 \\
+VIS+Y cutouts & Small CNN & 264,343 & 0.0577 & 0.0829 & 0.8958 \\
+Catalogue + physical, 25 features (ablation) & XGBoost & 327,721 & 0.1066 & 0.1446 & 0.6830 \\
+Catalogue, 22 features & XGBoost & 327,721 & 0.1088 & 0.1475 & 0.6702 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/final_test_mae_comparison.png}
+\caption{Test MAE by representation. PCA embeddings have the lowest errors; the raw-image CNN improves over the catalogue model.}
+\label{fig:mae}
+\end{figure}
+Figure~\ref{fig:mae} highlights the central performance ranking across all five evaluated variants.
+
+The CNN's test MAE was about 47\% lower than catalogue XGBoost's. PCA-100's MAE was about 2.5 times lower than the CNN's. The CNN achieved validation MAE 0.0575 and test MAE 0.0577, indicating similar aggregate performance on the selected checkpoint. The 25-feature catalogue ablation improved test MAE by 0.0021 relative to the 22-feature model (unrounded difference $0.10876-0.10664=0.00212$). This is a modest gain and does not change the overall ranking.
+
+The catalogue ablation suggests that the three available astrophysical estimates add complementary information, but the gain is small compared with the gap between catalogue and image-derived approaches. Among the PCA models, increasing the embedding from 40 to 100 components reduced test MAE by 0.0023. Ridge remained competitive with the tested nonlinear models during validation, indicating that a regularized linear mapping was sufficient to recover much of the target signal from these coordinates. The CNN results show that a model trained from scratch can learn meaningful signal directly from images, although its performance falls between catalogue measurements and the precomputed embeddings.
+
+We also examined descriptive error patterns for the catalogue and embedding models. For the primary tabular model, test MAE was higher in the largest training-defined segmentation-area quartile (0.1273) than in the smallest (0.0909). PCA models also showed slightly higher errors in the largest size quartile. Brightness patterns were not monotonic: the catalogue model had its highest errors in the brightest quartile, whereas the PCA models had their lowest errors around the middle magnitude quartiles. These subgroup summaries are descriptive and do not establish a cause; galaxy size, brightness, and measurement quality can vary together.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/test_predicted_vs_observed.png}
+\caption{Observed versus predicted test scores for the catalogue and PCA models. Predictions track the target, with residual scatter and some shrinkage toward the middle.}
+\label{fig:pred}
+\end{figure*}
+Figure~\ref{fig:pred} shows the prediction distribution and residual scatter for the tabular and embedding models.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/cnn_final_summary.png}
+\caption{CNN training summary, including validation learning behavior and held-out test predictions. The selected checkpoint was epoch 14.}
+\label{fig:cnn}
+\end{figure}
+Figure~\ref{fig:cnn} shows the CNN learning behavior and its test predictions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/test_error_by_size_brightness.png}
+\caption{Descriptive test MAE across training-defined size and brightness quartiles for the catalogue and PCA models.}
+\label{fig:subgroups}
+\end{figure}
+Figure~\ref{fig:subgroups} gives the descriptive error breakdown by size and brightness quartiles.
+
+\section{Discussion}
+The results show that catalogue measurements contain useful information about the target, while image-derived inputs predict it more accurately in this setup. The CNN demonstrates that direct pixels carry substantial signal, but the tested compact network did not equal the pretrained PCA representations. PCA-100 slightly outperformed PCA-40, suggesting that the additional components retain predictive information for this score.
+
+The exceptionally strong PCA results must be interpreted in light of provenance: both the catalogue target and embeddings are connected to Zoobot-based morphology processing. High predictive accuracy therefore demonstrates reproduction of related pipeline information, not independent validation against expert ground truth. The score itself is a model-derived continuous label. The secondary physical-feature ablation produced only a small gain, so the primary comparison remains focused on the 22-feature catalogue model.
+
+Several limitations qualify the comparison. Only one tile-grouped split was evaluated, and neighboring tiles may still be correlated. The CNN was fitted on fewer galaxies than the train-plus-validation refits used for the tabular and PCA models. Its architecture and image resolution are modest, and no transfer-learning model was tested. Runtime measurements were collected on different hardware and timing scopes, so they are not controlled speed benchmarks; upstream PCA generation cost was not measured. The catalogue schema did not include the documented Dirichlet concentration fields, preventing label-uncertainty weighting.
+
+The practical interpretation should therefore remain narrow. The results can help choose an input representation when the goal is to reproduce this catalogue score under a tile-grouped split. They do not show that the lowest-error system is the best tool for scientific classification, because the evaluation target is itself model-derived and no downstream scientific utility or expert-label agreement was measured. A useful next study would repeat the tile split several times, quantify uncertainty in differences, and compare against independent labels or carefully selected expert-reviewed examples. For deployment-oriented work, inference throughput, image storage and transfer, and robustness to data-quality variation should be measured under the same hardware and timing protocol.
+
+\section{Conclusion and Learning}
+Our research question was: \emph{How much of the Euclid Q1 featured-or-disk score can inexpensive catalogue measurements predict, and how does that compare with precomputed image embeddings and a model trained directly on image cutouts?} On the shared tile-grouped test set, the 22-feature catalogue XGBoost model obtained MAE 0.1088 and $R^2=0.6702$. Adding redshift, stellar mass, and star-formation rate improved these to 0.1066 and 0.6830, a modest gain. The raw-image CNN reached MAE 0.0577 and $R^2=0.8958$, reducing catalogue-model MAE by about 47\%. PCA-100 Ridge performed best at MAE 0.0230 and $R^2=0.9855$.
+
+The experiments therefore answer the question with a practical tradeoff. Catalogue-only prediction is less accurate, but it can use measurements already present in a catalogue and avoids image loading and GPU training. The CNN predicts the score substantially better, at greater image and compute cost. The recorded CNN training and validation run took about 98 minutes on a Tesla T4, while catalogue XGBoost fit in seconds on CPU; those timings used different hardware and scopes, so they are indicative rather than a controlled cost benchmark. PCA embeddings gave the strongest score reproduction, but their upstream generation cost was not measured.
+
+The main learning from this work is that model performance depends strongly on representation, and that high scores must be interpreted through the provenance of both predictors and labels. Since the target is Zoobot-derived and the embeddings are related to the same broader pipeline, PCA-100's result is evidence of excellent score reproduction, not independent morphological truth. We also learned the value of tile-grouped evaluation, validation-based selection, and explicitly reporting the CNN's different fitting protocol. Future claims about morphology require independent expert or volunteer labels and broader spatial validation.
+
+\section{Further Improvements}
+Several next steps could strengthen the catalogue-only baseline. First, expand predictors with additional catalogue photometry, colors, structural descriptors, and available physical measurements, while tracking missingness and keeping the evaluated sample population clear. Engineer physically motivated transformations and interactions, then compare boosting methods and regularized or additive models with all selection confined to training and validation data. Restore or obtain label-confidence information, such as Dirichlet concentrations, to test uncertainty-aware filtering or weighting; those fields were absent from the local schema used here.
+
+Second, assess stability with repeated tile-grouped splits and report variation or uncertainty in the performance differences. Evaluate subgroups with predeclared boundaries and, when available, test against labels independent of the current Zoobot pipeline. A fine-tuned Zoobot model is also a plausible image-model extension, but training it on this project's derived score would mainly teach it to reproduce that score; it would not resolve the independent-validation limitation. Better scientific validation would require volunteer or expert annotations as the fine-tuning target.
+
+Finally, make the cost comparison controlled: benchmark catalogue, embedding, and CNN preprocessing, training, and inference on the same hardware and timing scope. A catalogue-plus-image hybrid could test whether the CNN or embeddings add enough predictive value to justify their extra image and compute requirements. These are proposed experiments and were not part of the current results.
+
+\section*{Data and Code Availability}
+{\raggedright
+The project uses Euclid Q1 files from the Zenodo v4 record \cite{zenodo}; dataset schema and provenance are described in the accompanying documentation \cite{docs}. Analysis code, notebooks, split assignments, reports, and figures are hosted at \url{https://github.com/discrete-random-variable/Euclid-Morphology-Analysis}. Associated presentation slides are available at \url{https://docs.google.com/presentation/d/1IsSPw3-llg-42lRC0scv0XCmXCOv_DXU7Ct1cV3b5BY/edit}. The CNN workflow and checkpoints use a Colab/Drive stage described in the project notebook.
+\par}
+
+\begin{thebibliography}{00}
+\bibitem{q1paper} M. Walmsley et al., ``Euclid Quick Data Release (Q1): IX. First visual morphology catalogue,'' \textit{Astronomy \& Astrophysics}, vol. 711, A9, 2026, doi: 10.1051/0004-6361/202555140.
+\bibitem{zenodo} Euclid Q1 Morphology Team, ``Euclid Quick Data Release (Q1): First visual morphology catalogue, version 4,'' Zenodo, 2025. [Online]. Available: \url{https://zenodo.org/records/15106473}
+\bibitem{docs} Euclid Q1 Morphology Team, ``Dataset documentation,'' Google Docs. [Online]. Available: \url{https://docs.google.com/document/d/1l0iEfB3h978RLSf_ujPlfMJClkmH-5ePPweUwqpXCqs}
+\bibitem{zoobot} M. Walmsley et al., ``Zoobot: Adaptable deep learning models for galaxy morphology,'' \textit{Journal of Open Source Software}, vol. 8, no. 85, p. 5312, 2023, doi: 10.21105/joss.05312.
+\bibitem{xgboost} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 785--794, doi: 10.1145/2939672.2939785.
+\end{thebibliography}
+
+\end{document}

@@ -14,20 +14,20 @@ This project asks how well catalogue measurements predict the continuous Zoobot-
 | PCA-100 | Ridge | 0.0230 | 0.0309 | 0.9855 |
 | Catalogue + astrophysical features, 25 | XGBoost | 0.1066 | 0.1446 | 0.6830 |
 
-The 25-feature row is a secondary ablation. All models predict scores produced by the Euclid Q1/Zoobot morphology pipeline; these metrics do not establish independent morphological ground truth. See the [final project report](reports/final_project_report.md) and the [standalone project guide](reports/project_guide.pdf) for methods, interpretation, figures, and limitations. The detailed [Experiment 1–2 report](reports/experiment_1_2_report.md) retains the validation comparisons and subgroup analyses.
+The 25-feature row is a secondary ablation. All models predict scores produced by the Euclid Q1/Zoobot morphology pipeline; these metrics do not establish independent morphological ground truth. See the [compiled final report PDF](reports/final_project_report.pdf), [LaTeX source](reports/final_project_report.tex), [Markdown report](reports/final_project_report.md), [standalone project guide](reports/project_guide.pdf), and [Google Slides presentation](https://docs.google.com/presentation/d/1IsSPw3-llg-42lRC0scv0XCmXCOv_DXU7Ct1cV3b5BY/edit) for methods, interpretation, figures, and limitations. The detailed [Experiment 1–2 report](reports/experiment_1_2_report.md) retains the validation comparisons and subgroup analyses.
 
 ![Held-out test MAE by representation](reports/figures/final_test_mae_comparison.png)
 
 ## Data and project layout
 
-The local inputs are the four Parquet files from [Zenodo release v4](https://zenodo.org/records/15106473). Put them in `data/raw/`:
+The local inputs are the four Parquet files from [Zenodo release v4](https://zenodo.org/records/15106473). Put them in `data/raw/` (expected MD5 checksums verified in `data/splits/tile_split_summary.json`):
 
-- `morphology_catalogue.parquet`
-- `useful_physical_measurements.parquet`
-- `representations_pca_40.parquet`
-- `representations_pca_100.parquet`
+- `morphology_catalogue.parquet` (`79e7880d5989e05ec23205782c30025a`)
+- `useful_physical_measurements.parquet` (`2bdaea95a50fdddbccbff2e7b1a05996`)
+- `representations_pca_40.parquet` (`a43e3edfe6df3ef0ad9bd10da67d3dae`)
+- `representations_pca_100.parquet` (`d007c08ccb52450d542eca13591118bf`)
 
-`data/raw/`, generated `results/`, model files, and Colab checkpoints are excluded from Git. The reusable spatial split is saved under `data/splits/` and is tracked.
+`data/raw/`, generated `results/`, model files, Colab checkpoints, `reports/tectonic.exe`, and `reports/_build/` are excluded from Git. The reusable spatial split is saved under `data/splits/` and is tracked.
 
 Key files:
 
@@ -39,8 +39,19 @@ Key files:
 - `src/build_exp12_report_assets.py` — figures and descriptive subgroup/feature-importance tables.
 - `reports/experiment_1_2_report.md` — concise scientific report.
 - `notebooks/05_experiment_3_cnn_colab.ipynb` — Colab setup, verified Zenodo downloads, shared tile split, development benchmark, full-split CNN training, validation-based early stopping, one-time test evaluation, and summary figure.
-- `reports/final_project_report.md` — final comparison across all three experiments.
-- `reports/project_guide.pdf` — visual, code-independent introduction to the project and findings.
+- `reports/final_project_report.tex` and `reports/final_project_report.pdf` — IEEE conference-format final report source and compiled PDF.
+- `reports/final_project_report.md` — Markdown version of the final comparison across all three experiments.
+- `reports/project_guide.pdf` — visual, code-independent introduction to the project and findings (rebuilding via `src/build_project_guide.py` requires `checkpoints/cnn_final_test_metrics.json` and `checkpoints/cnn_final_training_history.json` from the Colab/Drive run).
+
+## Environment Setup
+
+Create the CPU environment and install dependencies from `requirements.txt`:
+
+```powershell
+conda create -n euclid-ml python=3.11 -y
+conda activate euclid-ml
+pip install -r requirements.txt
+```
 
 ## Reproduce Experiments 1 and 2
 
